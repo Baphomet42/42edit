@@ -673,10 +673,10 @@ public class FileTools {
                         tooltip.append(ItemBuilderScreen.grayWhiteText("\nTimestamp: ", timestampString));
                     } catch (Exception ex) {}
                 }
-                if (profileTag != null)
-                    tooltip.append("\n\n").append(BlackMagick.nbtToColorfulText(profileTag));
-                if (decodedBase64 != null)
-                    tooltip.append("\n\n" + decodedBase64);
+                // if (profileTag != null) TODO toggle extra info
+                //     tooltip.append("\n\n").append(BlackMagick.nbtToColorfulText(profileTag));
+                // if (decodedBase64 != null)
+                //     tooltip.append("\n\n" + decodedBase64);
             }
             else {
                 tooltip.append(Component.empty().append("Failed to read entry\n\n" + BlackMagick.nbtToSnbt(this.entry)).withStyle(ChatFormatting.RED));
@@ -821,6 +821,40 @@ public class FileTools {
             else
                 currentSavedHeads.savedHeads().set(index, entry);
             save(currentSavedHeads.fileNbt(), currentSavedHeads.savedHeads());
+            return true;
+        }
+
+        public boolean deleteIndexes(Set<Integer> indexes) {
+            if (indexes == null || indexes.isEmpty())
+                return false;
+
+            SavedHeads currentSavedHeads = SavedHeads.fetch();
+
+            boolean error = false;
+
+            for (int index : indexes) {
+                if (index >= savedHeads.size() || index >= currentSavedHeads.savedHeads().size()
+                || !BlackMagick.elementsEqual(savedHeads.get(index).write(), currentSavedHeads.savedHeads().get(index).write())) {
+                    error = true;
+                    break;
+                }
+            }
+
+            if (error) {
+                FortytwoEdit.showToast("Error Deleting Head(s)", "Reopen the screen and try again.");
+                FortytwoEdit.logWarn("Failed to remove heads. The saved heads file has changed since the screen has been open. File not changed.");
+                return false;
+            }
+
+            List<SavedHeadEntry> newList = Lists.newArrayList();
+
+            for (int i = 0; i < currentSavedHeads.savedHeads().size(); i++) {
+                if (!indexes.contains(i)) {
+                    newList.add(currentSavedHeads.savedHeads().get(i));
+                }
+            }
+
+            save(currentSavedHeads.fileNbt(), newList);
             return true;
         }
 

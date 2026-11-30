@@ -79,7 +79,7 @@ public class SpriteButton extends SmartButton {
             int safeButtonHeight = this.getHeight() - MARGIN - MARGIN;
             int widthStretch = safeButtonWidth / this.spritePixelWidth;
             int heightStretch = safeButtonHeight / this.spritePixelHeight;
-            int stretch = Math.min(widthStretch, heightStretch);
+            int stretch = Math.max(1, Math.min(widthStretch, heightStretch));
             int leftOffset = (int)((safeButtonWidth - (stretch * this.spritePixelWidth)) / 2);
             int topOffset = (int)((safeButtonHeight - (stretch * this.spritePixelHeight)) / 2);
             int left = this.getX() + MARGIN + (this.canStretch ? 0 : leftOffset);

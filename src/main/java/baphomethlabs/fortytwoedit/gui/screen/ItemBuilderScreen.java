@@ -79,6 +79,7 @@ import baphomethlabs.fortytwoedit.PathHelper.PathType;
 import baphomethlabs.fortytwoedit.gui.TextSuggestor;
 import baphomethlabs.fortytwoedit.gui.widget.ItemSlotButton;
 import baphomethlabs.fortytwoedit.gui.widget.SmartEditBox;
+import baphomethlabs.fortytwoedit.gui.widget.SpriteButton;
 
 public class ItemBuilderScreen extends GenericScreen {
 
@@ -125,9 +126,10 @@ public class ItemBuilderScreen extends GenericScreen {
     private final Map<WidgetCacheType,AbstractWidget> WIDGET_CACHE = Maps.newHashMap();
     public static boolean savedModeSet = false;
     private SavedItems savedItems = SavedItems.EMPTY;
-    public static boolean headModeDel = false;
     private SavedHeads savedHeads = SavedHeads.EMPTY;
+    private static String savedHeadsCache = null;
     private boolean initHeadsTab = false;
+    private static Set<Integer> selectedHeads = Sets.newHashSet();
     private String inpError = null;
     private String inpErrorTrim = null;
     private MultiLineTextWidget lblInpError;
@@ -147,14 +149,10 @@ public class ItemBuilderScreen extends GenericScreen {
         + "properties:[{name:\"textures\",value:\"ew0KICAic2lnbmF0dXJlUmVxdWlyZWQiIDogZmFsc2UsDQogICJ0ZXh0dXJlcyIgOiB7DQogICAgIlN"
         + "LSU4iIDogew0KICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS85MjY0ODZmNDI0ODljZWYwMmM5ZTk4ZGQ4Y"
         + "mU1YTNmMzhlODc5MTQ3NTQzMjZlNzdjODM3YzFiMmJjYmE2NSINCiAgICB9DQogIH0NCn0=\"}]}}}")};
-    private static final Tooltip TOOLTIP_SAVED_HEADS =
-        Tooltip.create(grayWhiteText("Saved Heads", "\n\nSave player heads and categorize"));
-    private static final ItemStackPreset[] HEADS_TAB_MODE_ITEMS = new ItemStackPreset[]{ItemStackPreset.set(
-        "{id:player_head,components:{profile:{properties:[{name:\"textures\",value:\"eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVyb"
-        + "CI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvODIwZDUzYzYyNjc3NmRkMjUyZjU1ZTRjMWI1NzlhN2FlMWMzNmE0"
-        + "NGE1MGMxMGRlNzJhNWUzNDE1MjhhNmMzOSJ9fX0=\"}]}}}")};
     protected static final Identifier DELETE_ITEM_OVERLAY = Identifier.withDefaultNamespace("container/beacon/cancel");
     protected static final int DELETE_ITEM_OVERLAY_SIZE = 16;
+    protected static final Identifier SELECTED_ITEM_OVERLAY = Identifier.withDefaultNamespace("friends/accept");
+    protected static final int SELECTED_ITEM_OVERLAY_SIZE = 18;
     private ArmorStand renderArmorStand;
     private ArmorStand renderArmorPose;
     protected final int playerX = backgroundWidth + 10;
@@ -648,36 +646,46 @@ public class ItemBuilderScreen extends GenericScreen {
 
     private void refreshHeads() {
         initHeadsTab = true;
+        String savedHeadsCacheOld = savedHeadsCache;
         savedHeads = SavedHeads.fetch();
+        savedHeadsCache = BlackMagick.nbtToSnbt(savedHeads.fileNbt());
+        if (savedHeadsCacheOld == null || !savedHeadsCacheOld.equals(savedHeadsCache))
+            selectedHeads.clear();
         createTab(CACHE_TAB_HEADS);
         updateHeadsTabButtons();
     }
     private void updateHeadsTabButtons() {
-        if (widgetCacheTest(WidgetCacheType.BTN_HEADS_MODE, WidgetCacheType.BTN_HEADS_DEL)) {
-            ItemSlotButton btnMode = (ItemSlotButton)widgetCacheGet(WidgetCacheType.BTN_HEADS_MODE);
-            Button btnDelMode = (Button)widgetCacheGet(WidgetCacheType.BTN_HEADS_DEL);
-            btnMode.setTooltip(TOOLTIP_SAVED_HEADS);//TODO implement head tab mode
-            btnMode.setItem(HEADS_TAB_MODE_ITEMS[0].get());
-            if (headModeDel) {
-                btnDelMode.setTooltip(Tooltip.create(Component.nullToEmpty("X - Delete")));
-                btnDelMode.setMessage(Component.nullToEmpty("X"));
-            }
-            else {
-                btnDelMode.setTooltip(Tooltip.create(Component.nullToEmpty("V - Get item")));
-                btnDelMode.setMessage(Component.nullToEmpty("V"));
-            }
+        if (widgetCacheTest(WidgetCacheType.BTN_HEADS_DESELECT, WidgetCacheType.BTN_HEADS_DELETE, WidgetCacheType.BTN_HEADS_GIVE)) {
+            SpriteButton btnDesel = (SpriteButton)widgetCacheGet(WidgetCacheType.BTN_HEADS_DESELECT);
+            SpriteButton btnDel = (SpriteButton)widgetCacheGet(WidgetCacheType.BTN_HEADS_DELETE);
+            SpriteButton btnGive = (SpriteButton)widgetCacheGet(WidgetCacheType.BTN_HEADS_GIVE);
+
+            boolean hasSelection = (!selectedHeads.isEmpty());
+            btnDesel.active = hasSelection;
+            btnDel.active = hasSelection;
+            btnGive.active = hasSelection;
+
+            String selectedText = "selected";
+            if (selectedHeads.size() > 1)
+                selectedText = "" + selectedHeads.size() + " selected";
+
+            btnDel.setTooltip(Tooltip.create(Component.nullToEmpty("Delete " + selectedText)));
+            btnGive.setTooltip(Tooltip.create(Component.nullToEmpty("Give " + selectedText)));
         }
-        if (TAB_WIDGETS_SCROLL.size() > CACHE_TAB_HEADS)
+        if (TAB_WIDGETS_SCROLL.size() > CACHE_TAB_HEADS) {
+            int index = 0;
             for (RowWidget row : TAB_WIDGETS_SCROLL.get(CACHE_TAB_HEADS)) {
                 for (PosWidget w : row.getPosWidgets()) {
                     if (w.w() instanceof ItemSlotButton slotButton) {
-                        if (headModeDel)
-                            slotButton.setOverlay(DELETE_ITEM_OVERLAY, DELETE_ITEM_OVERLAY_SIZE);
+                        if (selectedHeads.contains(index))
+                            slotButton.setOverlay(SELECTED_ITEM_OVERLAY, SELECTED_ITEM_OVERLAY_SIZE);
                         else
                             slotButton.removeOverlay();
+                        index++;
                     }
                 }
             }
+        }
     }
 
     protected AbstractWidget widgetCacheAdd(WidgetCacheType type, AbstractWidget widget) {
@@ -2216,25 +2224,6 @@ public class ItemBuilderScreen extends GenericScreen {
         }
         else if (tabNum == CACHE_TAB_HEADS) {
             {
-                // button is setup in updateHeadsTabButtons()
-                ItemSlotButton w = new ItemSlotButton(this, ItemSlotButton.SLOT_HEIGHT, null, btn -> {
-                    //TODO implement head tab mode
-                    updateHeadsTabButtons();
-                    ItemBuilderScreen.this.unsel();
-                });
-                w.showSlot(false);
-                addTabWidgetLocked(tabNum, new PosWidget(widgetCacheAdd(WidgetCacheType.BTN_HEADS_MODE, w), ROW_LEFT_LOCKED, ROW_TOP));
-            }
-            {
-                // button is setup in updateHeadsTabButtons()
-                Button w = Button.builder(Component.nullToEmpty(""), btn -> {
-                    headModeDel = !headModeDel;
-                    updateHeadsTabButtons();
-                    ItemBuilderScreen.this.unsel();
-                }).size(20, WID_HEIGHT).build();
-                addTabWidgetLocked(tabNum, new PosWidget(widgetCacheAdd(WidgetCacheType.BTN_HEADS_DEL, w), ROW_LEFT_LOCKED, ROW_TOP + ROW_HEIGHT));
-            }
-            {
                 Button w = Button.builder(Component.nullToEmpty("+"), btn -> {
                     ItemStack savedItem = minecraft.player.getMainHandItem().copy();
                     
@@ -2274,10 +2263,84 @@ public class ItemBuilderScreen extends GenericScreen {
 
                     ItemBuilderScreen.this.unsel();
                 }).size(20, WID_HEIGHT).tooltip(Tooltip.create(Component.nullToEmpty("Save held head item"))).build();
-                addTabWidgetLocked(tabNum, new PosWidget(w, ROW_LEFT_LOCKED, ROW_TOP + (ROW_HEIGHT * 2)));
+                addTabWidgetLocked(tabNum, new PosWidget(w, ROW_LEFT_LOCKED, ROW_TOP));
+            }
+            {
+                // button is setup in updateHeadsTabButtons()
+                SpriteButton w = new SpriteButton(ItemBuilderScreen.this, ItemSlotButton.SLOT_HEIGHT, ItemSlotButton.SLOT_HEIGHT, (btn, inputs) -> {
+                    selectedHeads.clear();
+                    updateHeadsTabButtons();
+                    ItemBuilderScreen.this.unsel();
+                }).setSprite(Identifier.withDefaultNamespace("friends/cancel"), 16);
+                w.setTooltip(Tooltip.create(Component.nullToEmpty("Deselect all")));
+                addTabWidgetLocked(tabNum, new PosWidget(widgetCacheAdd(WidgetCacheType.BTN_HEADS_DESELECT, w), ROW_LEFT_LOCKED, ROW_TOP + ROW_HEIGHT));
+            }
+            {
+                // button is setup in updateHeadsTabButtons()
+                SpriteButton w = new SpriteButton(ItemBuilderScreen.this, ItemSlotButton.SLOT_HEIGHT, ItemSlotButton.SLOT_HEIGHT, (btn, inputs) -> {
+                    if (!selectedHeads.isEmpty()) {
+                        savedHeads.deleteIndexes(selectedHeads);
+                        refreshHeads();
+                    }
+                    updateHeadsTabButtons();
+                    ItemBuilderScreen.this.unsel();
+                }).setSprite(Identifier.withDefaultNamespace("friends/reject"), 18);
+                addTabWidgetLocked(tabNum, new PosWidget(widgetCacheAdd(WidgetCacheType.BTN_HEADS_DELETE, w), ROW_LEFT_LOCKED, ROW_TOP + (ROW_HEIGHT * 2)));
+            }
+            {
+                // button is setup in updateHeadsTabButtons()
+                SpriteButton w = new SpriteButton(ItemBuilderScreen.this, ItemSlotButton.SLOT_HEIGHT, ItemSlotButton.SLOT_HEIGHT, (btn, inputs) -> {
+                    if (!selectedHeads.isEmpty()) {
+                        if (BlackMagick.isCreative(minecraft)) {
+                            List<ItemStack> giveItems = Lists.newArrayList();
+                            for (int index : selectedHeads) {
+                                boolean invalidItem = (savedHeads.savedHeads().get(index).getItem() == null
+                                    || savedHeads.savedHeads().get(index).getItem().stack() == null);
+                                ItemStack stack = invalidItem ? FortytwoEdit.ITEM_ERROR.get() : savedHeads.savedHeads().get(index).getItem().stack();
+                                if (!invalidItem && !stack.isEmpty())
+                                    giveItems.add(stack.copy());
+                            }
+                            if (giveItems.isEmpty())
+                                FortytwoEdit.showToast("Unknown Items", "Selected heads are all invalid.");
+                            else if (giveItems.size() == 1)
+                                BlackMagick.setItemMain(giveItems.get(0));
+                            else if(giveItems.size() <= 27) {
+                                ListTag container = new ListTag();
+                                int index = 0;
+                                for (ItemStack i : giveItems) {
+                                    CompoundTag slot = new CompoundTag();
+                                    slot.putInt("slot", index);
+                                    slot.put("item", BlackMagick.itemToNbtStorage(i));
+                                    container.add(slot);
+                                    index++;
+                                }
+                                ItemStack stack = BlackMagick.itemFromNbt(BlackMagick.setNbtPath(
+                                    BlackMagick.validCompoundFromString("{id:shulker_box}"), "components.minecraft:container", container));
+                                if (stack != null && !stack.isEmpty())
+                                    BlackMagick.setItemMain(stack);
+                            }
+                            else {
+                                ListTag bundleContents = new ListTag();
+                                for (ItemStack i : giveItems) {
+                                    bundleContents.add(BlackMagick.itemToNbtStorage(i));
+                                }
+                                ItemStack stack = BlackMagick.itemFromNbt(BlackMagick.setNbtPath(
+                                    BlackMagick.validCompoundFromString("{id:bundle}"), "components.minecraft:bundle_contents", bundleContents));
+                                if (stack != null && !stack.isEmpty())
+                                    BlackMagick.setItemMain(stack);
+                            }
+                        }
+                        else {
+                            FortytwoEdit.showToastCreativeError();
+                        }
+                    }
+                    updateHeadsTabButtons();
+                    ItemBuilderScreen.this.unsel();
+                }).setSprite(Identifier.withDefaultNamespace("friends/accept"), 18);
+                addTabWidgetLocked(tabNum, new PosWidget(widgetCacheAdd(WidgetCacheType.BTN_HEADS_GIVE, w), ROW_LEFT_LOCKED, ROW_TOP + (ROW_HEIGHT * 3)));
             }
             updateHeadsTabButtons();
-            {
+            {//TODO add searchbar
                 if (savedHeads.savedHeads().isEmpty()) {
                     addTabWidgetScroll(tabNum, new RowWidget());
                     addTabWidgetScroll(tabNum, new RowWidget("Click '+' to save a player head"));
@@ -2287,20 +2350,20 @@ public class ItemBuilderScreen extends GenericScreen {
                     List<PosWidget> widList = Lists.newArrayList();
                     while (savedHeads.savedHeads().size() > headsIndex) {
                         final int index = headsIndex;
-                        ItemStack stack = (savedHeads.savedHeads().get(index).getItem() == null || savedHeads.savedHeads().get(index).getItem().stack() == null)
-                            ? FortytwoEdit.ITEM_ERROR.get() : savedHeads.savedHeads().get(index).getItem().stack();
+                        boolean invalidItem = (savedHeads.savedHeads().get(index).getItem() == null
+                            || savedHeads.savedHeads().get(index).getItem().stack() == null);
+                        ItemStack stack = invalidItem ? FortytwoEdit.ITEM_ERROR.get() : savedHeads.savedHeads().get(index).getItem().stack();
                         ItemSlotButton w = new ItemSlotButton(ItemBuilderScreen.this, ItemSlotButton.SLOT_HEIGHT, stack, btn -> {
-                            if (headModeDel) {
-                                savedHeads.editIndex(index, null);
-                                refreshHeads();
-                            }
-                            else if (BlackMagick.isCreative(minecraft)) {
-                                ItemStack thisItem = stack;
-                                if (!thisItem.isEmpty())
-                                    BlackMagick.setItemMain(thisItem);
-                            }
+                            if (selectedHeads.contains(index))
+                                selectedHeads.remove(index);
+                            else
+                                selectedHeads.add(index);
+                            updateHeadsTabButtons();
                             ItemBuilderScreen.this.unsel();
                         });
+                        if (invalidItem) {
+                            w.setError(ItemSlotButton.ItemError.ERROR);
+                        }
                         w.setTooltip(savedHeads.savedHeads().get(index).getButtonTooltip());
                         w.setTooltipDelay(TOOLTIP_DELAY_SHORT);
                         widList.add(PosWidget.create(w, 40 + (20 * widList.size())));
@@ -5636,7 +5699,7 @@ public class ItemBuilderScreen extends GenericScreen {
 
     }
     ///////////////////////////////////////////////////////////////////////////////////////////////
-    private enum WidgetCacheType { // to_do remove unused
+    private enum WidgetCacheType {
         NONE,                   // do not cache (used for fallback page)
 
         TXT_DECIMAL_COLOR,      // SmartEditBox for PathType.DECIMAL_COLOR
@@ -5645,8 +5708,9 @@ public class ItemBuilderScreen extends GenericScreen {
         BTN_SAVED_SOURCE,       // ItemSlotButtonWidget for Local Items | Black Market Items
         BTN_SAVED_MODE,         // Button to toggle get/set
 
-        BTN_HEADS_MODE,         // ItemSlotButtonWidget
-        BTN_HEADS_DEL,          // Button to toggle get/delete
+        BTN_HEADS_DESELECT,     // SpriteButton for heads tab
+        BTN_HEADS_DELETE,       // SpriteButton for heads tab
+        BTN_HEADS_GIVE,         // SpriteButton for heads tab
 
         GIVE_BOX_BOX,           // MultiLineEditBox for custom data tab
         GIVE_BOX_CLONE,         // Button to clone to give box
@@ -5666,11 +5730,6 @@ public class ItemBuilderScreen extends GenericScreen {
         TEXT_COMPONENT_EFFECT_TEXT_ENTRY,           // SmartEditBox for text/translation/keybind entry
         TEXT_COMPONENT_TRANSLATION_WITH,            // SmartEditBox for `with`
         TEXT_COMPONENT_TRANSLATION_FALLBACK,        // SmartEditBox for `fallback`
-        TEXT_COMPONENT_EFFECT_BTN_BOLD,             // Button for bold
-        TEXT_COMPONENT_EFFECT_BTN_ITALIC,           // Button for italic
-        TEXT_COMPONENT_EFFECT_BTN_UNDERLINED,       // Button for underlined
-        TEXT_COMPONENT_EFFECT_BTN_STRIKETHROUGH,    // Button for strikethrough
-        TEXT_COMPONENT_EFFECT_BTN_OBFUSCATED,       // Button for obfuscated
     }
     ///////////////////////////////////////////////////////////////////////////////////////////////
 

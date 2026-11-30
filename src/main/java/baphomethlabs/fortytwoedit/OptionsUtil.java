@@ -36,6 +36,12 @@ public class OptionsUtil {
     private static CompoundTag unknownOptions = null;
 
     public static void readOptions() {
+        ModOptions.init();
+        if (MOD_OPTIONS.isEmpty()) {
+            FortytwoEdit.logError("Tried to read options before initialized");
+            return;
+        }
+
         CompoundTag options = FileTools.readCompoundFromFile(FileTools.FILE_OPTIONS);
         if (options == null)
             options = new CompoundTag();
@@ -84,6 +90,12 @@ public class OptionsUtil {
     }
 
     private static void writeOptions() {
+        ModOptions.init();
+        if (MOD_OPTIONS.isEmpty()) {
+            FortytwoEdit.logError("Tried to read options before initialized");
+            return;
+        }
+
         CompoundTag options = new CompoundTag();
         if (unknownOptions != null)
             options = unknownOptions.copy();
@@ -188,6 +200,8 @@ public class OptionsUtil {
             new ModOptionBoolean("opticapes", false, "OptiCapes").setDisplayItem(Items.CREEPER_HEAD)
             .setDescription(true,
             "Players will render with their OptiFine cape, if they have one. 42edit is not affiliated with OptiFine in any way."));
+
+        public static void init() {}
 
         private static void registerModOptionCommon(ModOption<?> option) {
             if (MOD_OPTIONS.containsKey(option.id())) {
