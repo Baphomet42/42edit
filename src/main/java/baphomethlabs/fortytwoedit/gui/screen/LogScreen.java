@@ -96,13 +96,13 @@ public class LogScreen extends GenericScreen {
                 .runWithSelf(w -> this.btnSearchMode = w)
                 .setTooltip("Toggle search mode between classic and regex").build()
         );
-        updateSearchButton();
 
         this.addRenderableWidget(
             WIDGET_UTIL.newEditBox().setSize(160).setPosition(x + 15 - 3, y + 35 + ROW_HEIGHT * 6 + 1).runWithSelf(w -> this.txtRegex = w)
                 .setValue("" + regexInput).setResponder(this::editTxtRegex).build()
         );
 
+        updateSearchButton();
         updateBox();
     }
 
@@ -122,6 +122,9 @@ public class LogScreen extends GenericScreen {
     protected void updateSearchButton() {
         if (this.btnSearchMode != null) {
             this.btnSearchMode.setMessage(Component.nullToEmpty(useRegex ? "[Regex]" : "[Search]"));
+        }
+        if (this.txtRegex != null) {
+            this.txtRegex.setHint(Component.nullToEmpty(useRegex ? "Regex string..." : "Search term..."));
         }
     }
 

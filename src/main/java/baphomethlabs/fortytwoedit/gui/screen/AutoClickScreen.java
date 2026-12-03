@@ -43,7 +43,7 @@ public class AutoClickScreen extends GenericScreen {
                 "Toggle auto attack in auto click mode\n\nWhen on: auto click mode will use the attack key based on the specified timer").build(),
             WIDGET_UTIL.newEditBox().setMaxLength(4).setValue("" + FortytwoEdit.attackWait).setResponder(this::editTxtAttackCooldown)
                 .runWithSelf(w -> this.txtAttackCooldown = w).setSmartTooltip(
-                "Number of milliseconds between attacks during auto click mode (defaults to 1500)").build()
+                "Number of milliseconds between attacks during auto click mode (defaults to 1500)").setHint("Milliseconds...").build()
         );
         paneScroll().addRow(
             WIDGET_UTIL.newButton("Fish", btn -> {

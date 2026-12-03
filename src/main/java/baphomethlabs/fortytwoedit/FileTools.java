@@ -673,7 +673,7 @@ public class FileTools {
                         tooltip.append(ItemBuilderScreen.grayWhiteText("\nTimestamp: ", timestampString));
                     } catch (Exception ex) {}
                 }
-                // if (profileTag != null) TODO toggle extra info
+                // if (profileTag != null) // to_do toggle extra info
                 //     tooltip.append("\n\n").append(BlackMagick.nbtToColorfulText(profileTag));
                 // if (decodedBase64 != null)
                 //     tooltip.append("\n\n" + decodedBase64);
@@ -682,6 +682,17 @@ public class FileTools {
                 tooltip.append(Component.empty().append("Failed to read entry\n\n" + BlackMagick.nbtToSnbt(this.entry)).withStyle(ChatFormatting.RED));
             }
             return Tooltip.create(tooltip);
+        }
+
+        public boolean search(String searchTerm) {
+            if (searchTerm == null || searchTerm.isEmpty())
+                return true;
+            String searchTermLower = searchTerm.toLowerCase();
+
+            if (username != null && username.toLowerCase().contains(searchTermLower))
+                return true;
+
+            return false;
         }
 
     }

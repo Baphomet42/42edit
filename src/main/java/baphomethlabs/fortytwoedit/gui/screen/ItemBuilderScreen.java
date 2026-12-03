@@ -92,10 +92,13 @@ public class ItemBuilderScreen extends GenericScreen {
     protected static final int CACHE_TAB_INV = 3;
     protected static final int CACHE_TAB_SAVED = 4;
     protected static final int CACHE_TAB_HEADS = 5;
-    protected static final Tab[] tabs = new Tab[]{new Tab(CACHE_TAB_MAIN, "Components", ItemStackPreset.set(Items.GOLDEN_SWORD)),
-        new Tab(CACHE_TAB_NBT, "Custom Data", ItemStackPreset.set(Items.COMMAND_BLOCK)), new Tab(CACHE_TAB_PRESETS, "Presets", FortytwoEdit.BANNER42),
-        new Tab(CACHE_TAB_INV, "Inventory", ItemStackPreset.set(Items.ENDER_CHEST)), new Tab(CACHE_TAB_SAVED, "Saved Items", ItemStackPreset.set(Items.JIGSAW)),
-        new Tab(CACHE_TAB_HEADS, "Heads", ItemStackPreset.playerHeadSelf()),
+    protected static final Tab[] tabs = new Tab[]{
+        Tab.basic(CACHE_TAB_MAIN, "Components", ItemStackPreset.set(Items.GOLDEN_SWORD)),
+        Tab.basic(CACHE_TAB_NBT, "Custom Data", ItemStackPreset.set(Items.COMMAND_BLOCK)),
+        Tab.basic(CACHE_TAB_PRESETS, "Presets", FortytwoEdit.BANNER42),
+        Tab.basic(CACHE_TAB_INV, "Inventory", ItemStackPreset.set(Items.ENDER_CHEST)).slotHeight(),
+        Tab.basic(CACHE_TAB_SAVED, "Saved Items", ItemStackPreset.set(Items.JIGSAW)).slotHeight(),
+        Tab.basic(CACHE_TAB_HEADS, "Heads", ItemStackPreset.playerHeadSelf()).slotHeight().moveDown(ROW_HEIGHT + 3),
         Tab.BLANK};
     protected static final int CACHE_TAB_BLANK = tabs.length - 1;
     private static final int LEFT_TABS = (tabs.length - 1) / 2;
@@ -128,8 +131,10 @@ public class ItemBuilderScreen extends GenericScreen {
     private SavedItems savedItems = SavedItems.EMPTY;
     private SavedHeads savedHeads = SavedHeads.EMPTY;
     private static String savedHeadsCache = null;
+    private static String savedHeadsSearch = "";
     private boolean initHeadsTab = false;
     private static Set<Integer> selectedHeads = Sets.newHashSet();
+    private static Set<Integer> matchingHeads = Sets.newHashSet();
     private String inpError = null;
     private String inpErrorTrim = null;
     private MultiLineTextWidget lblInpError;
@@ -364,7 +369,7 @@ public class ItemBuilderScreen extends GenericScreen {
         if (TAB_WIDGETS_SCROLL.isEmpty())
             createStaticTabs();
         if (tab == CACHE_TAB_HEADS && !initHeadsTab)
-            refreshHeads();
+            refreshHeads(false);
         this.tabWidget = null;
         for (PosWidget p : TAB_WIDGETS_LOCKED.get(tab)) {
             p.repositionInScreen(this);
@@ -375,9 +380,10 @@ public class ItemBuilderScreen extends GenericScreen {
             this.tabWidget.setScrollAmount(tabScroll[tab]);
             if (nbtEditScrollNow) {
                 nbtEditScrollNow = false;
-                if (nbtEdit != null && nbtEditScroll.containsKey(nbtEdit.fullPath())) {
+                if (nbtEdit != null && nbtEditScroll.containsKey(nbtEdit.fullPath()))
                     tabWidget.setScrollAmount(nbtEditScroll.get(nbtEdit.fullPath()));
-                }
+                else
+                    tabWidget.setScrollAmount(0);
             }
             this.addRenderableWidget(this.tabWidget);
         }
@@ -461,7 +467,7 @@ public class ItemBuilderScreen extends GenericScreen {
             setErrorMsg(null);
         tab = i;
         if (tab == CACHE_TAB_HEADS && !initHeadsTab)
-            refreshHeads();
+            refreshHeads(false);
         rebuildWidgets();
         resetSuggs();
         unsel();
@@ -529,6 +535,8 @@ public class ItemBuilderScreen extends GenericScreen {
 
             if (!TAB_WIDGETS_SCROLL.isEmpty()) {
                 createTab(CACHE_TAB_MAIN);
+                if (tab == CACHE_TAB_MAIN)
+                    btnTab(CACHE_TAB_MAIN);
             }
         }
         if (changedOff) {
@@ -644,18 +652,23 @@ public class ItemBuilderScreen extends GenericScreen {
         }
     }
 
-    private void refreshHeads() {
+    private void refreshHeads(boolean recreateTab) {
         initHeadsTab = true;
         String savedHeadsCacheOld = savedHeadsCache;
         savedHeads = SavedHeads.fetch();
         savedHeadsCache = BlackMagick.nbtToSnbt(savedHeads.fileNbt());
-        if (savedHeadsCacheOld == null || !savedHeadsCacheOld.equals(savedHeadsCache))
+        if (savedHeadsCacheOld == null || !savedHeadsCacheOld.equals(savedHeadsCache)) {
             selectedHeads.clear();
+            matchingHeads.clear();
+        }
         createTab(CACHE_TAB_HEADS);
-        updateHeadsTabButtons();
+        if (recreateTab && tab == CACHE_TAB_HEADS)
+            btnTab(CACHE_TAB_HEADS);
     }
     private void updateHeadsTabButtons() {
-        if (widgetCacheTest(WidgetCacheType.BTN_HEADS_DESELECT, WidgetCacheType.BTN_HEADS_DELETE, WidgetCacheType.BTN_HEADS_GIVE)) {
+        if (widgetCacheTest(WidgetCacheType.BTN_HEADS_SELECT_ALL, WidgetCacheType.BTN_HEADS_DESELECT,
+        WidgetCacheType.BTN_HEADS_DELETE, WidgetCacheType.BTN_HEADS_GIVE)) {
+            SpriteButton btnSelect = (SpriteButton)widgetCacheGet(WidgetCacheType.BTN_HEADS_SELECT_ALL);
             SpriteButton btnDesel = (SpriteButton)widgetCacheGet(WidgetCacheType.BTN_HEADS_DESELECT);
             SpriteButton btnDel = (SpriteButton)widgetCacheGet(WidgetCacheType.BTN_HEADS_DELETE);
             SpriteButton btnGive = (SpriteButton)widgetCacheGet(WidgetCacheType.BTN_HEADS_GIVE);
@@ -665,6 +678,14 @@ public class ItemBuilderScreen extends GenericScreen {
             btnDel.active = hasSelection;
             btnGive.active = hasSelection;
 
+            btnSelect.active = false;
+            for (int i : matchingHeads) {
+                if (!selectedHeads.contains(i)) {
+                    btnSelect.active = true;
+                    break;
+                }
+            }
+
             String selectedText = "selected";
             if (selectedHeads.size() > 1)
                 selectedText = "" + selectedHeads.size() + " selected";
@@ -672,20 +693,100 @@ public class ItemBuilderScreen extends GenericScreen {
             btnDel.setTooltip(Tooltip.create(Component.nullToEmpty("Delete " + selectedText)));
             btnGive.setTooltip(Tooltip.create(Component.nullToEmpty("Give " + selectedText)));
         }
+    }
+    private void rebuildHeadsList(boolean inCreateTabs) {
         if (TAB_WIDGETS_SCROLL.size() > CACHE_TAB_HEADS) {
-            int index = 0;
-            for (RowWidget row : TAB_WIDGETS_SCROLL.get(CACHE_TAB_HEADS)) {
-                for (PosWidget w : row.getPosWidgets()) {
-                    if (w.w() instanceof ItemSlotButton slotButton) {
+            tab = CACHE_TAB_HEADS;
+            int tabNum = tab;
+
+            if (!inCreateTabs && !pauseSaveScroll && tabWidget != null) {
+                tabScroll[tab] = tabWidget.scrollAmount();
+                pauseSaveScroll = true;
+            }
+
+            TAB_WIDGETS_SCROLL.get(tabNum).clear();
+
+            matchingHeads.clear();
+
+            {
+                if (savedHeads.savedHeads().isEmpty()) {
+                    addTabWidgetScroll(tabNum, new RowWidget(grayWhiteText("Click '+' to save a player head")));
+                }
+                else {
+                    int headsIndex = 0;
+                    List<PosWidget> widList = Lists.newArrayList();
+                    List<RowWidget> rowList = Lists.newArrayList();
+                    List<PosWidget> selectedUnsorted = Lists.newArrayList();
+                    List<RowWidget> unsortedRowList = Lists.newArrayList();
+                    while (savedHeads.savedHeads().size() > headsIndex) {
+                        final int index = headsIndex;
+                        SavedHeadEntry entry = savedHeads.savedHeads().get(index);
+                        boolean showInSort = entry.search(savedHeadsSearch);
+                        if (showInSort) {
+                            widList.add(PosWidget.create(createSavedHeadSlot(index, entry), 40 + (20 * widList.size())));
+                            matchingHeads.add(index);
+                        }
                         if (selectedHeads.contains(index))
-                            slotButton.setOverlay(SELECTED_ITEM_OVERLAY, SELECTED_ITEM_OVERLAY_SIZE);
+                            selectedUnsorted.add(PosWidget.create(createSavedHeadSlot(index, entry), 40 + (20 * selectedUnsorted.size())));
+                        if (widList.size() == 9 || (savedHeads.savedHeads().size() - 1 == index && !widList.isEmpty())) {
+                            rowList.add(RowWidget.of(ItemBuilderScreen.this, widList.toArray(new PosWidget[0])));
+                            widList.clear();
+                        }
+                        if (selectedUnsorted.size() == 9 || (savedHeads.savedHeads().size() - 1 == index && !selectedUnsorted.isEmpty())) {
+                            unsortedRowList.add(RowWidget.of(ItemBuilderScreen.this, selectedUnsorted.toArray(new PosWidget[0])));
+                            selectedUnsorted.clear();
+                        }
+                        headsIndex++;
+                    }
+                    if (!savedHeadsSearch.isEmpty()) {
+                        if (rowList.isEmpty())
+                            addTabWidgetScroll(tabNum, new RowWidget(grayWhiteText("No results for ", savedHeadsSearch)));
                         else
-                            slotButton.removeOverlay();
-                        index++;
+                            addTabWidgetScroll(tabNum, new RowWidget(grayWhiteText("", "" + matchingHeads.size(), " results for ", savedHeadsSearch)));
+                    }
+                    else
+                        addTabWidgetScroll(tabNum, new RowWidget(grayWhiteText("", "" + matchingHeads.size(), " saved heads")));
+                    for (RowWidget r : rowList)
+                        addTabWidgetScroll(tabNum, r);
+                    if (!unsortedRowList.isEmpty()) {
+                        addTabWidgetScroll(tabNum, new RowWidget(grayWhiteText("", "" + selectedHeads.size(), " selected heads")));
+                        for (RowWidget r : unsortedRowList)
+                            addTabWidgetScroll(tabNum, r);
                     }
                 }
             }
+            {
+                addTabWidgetScroll(tabNum, new RowWidget());
+            }
+
+            if (!inCreateTabs) {
+                rebuildWidgets();
+            }
+            updateHeadsTabButtons();
         }
+    }
+    private ItemSlotButton createSavedHeadSlot(int index, SavedHeadEntry entry) {
+        boolean invalidItem = (entry.getItem() == null
+            || entry.getItem().stack() == null);
+        ItemStack stack = invalidItem ? FortytwoEdit.ITEM_ERROR.get() : entry.getItem().stack();
+        ItemSlotButton w = new ItemSlotButton(ItemBuilderScreen.this, ItemSlotButton.SLOT_HEIGHT, stack, btn -> {
+            if (selectedHeads.contains(index)) {
+                selectedHeads.remove(index);
+                matchingHeads.remove(index);
+            }
+            else
+                selectedHeads.add(index);
+            rebuildHeadsList(false);
+            ItemBuilderScreen.this.unsel();
+        });
+        if (invalidItem) {
+            w.setError(ItemSlotButton.ItemError.ERROR);
+        }
+        w.setTooltip(entry.getButtonTooltip());
+        w.setTooltipDelay(TOOLTIP_DELAY_SHORT);
+        if (selectedHeads.contains(index))
+            w.setOverlay(SELECTED_ITEM_OVERLAY, SELECTED_ITEM_OVERLAY_SIZE);
+        return w;
     }
 
     protected AbstractWidget widgetCacheAdd(WidgetCacheType type, AbstractWidget widget) {
@@ -2037,10 +2138,6 @@ public class ItemBuilderScreen extends GenericScreen {
      */
     public void createTab(int tabNum) {
         suggsPause = true;
-        if (!pauseSaveScroll && tabWidget != null) {
-            tabScroll[tab] = tabWidget.scrollAmount();
-            pauseSaveScroll = true;
-        }
         for (RowWidget r : TAB_WIDGETS_SCROLL.get(tabNum)) {
             for (SmartEditBox t : r.txts) {
                 this.UNSAVED_TEXT_WIDGETS.remove(t);
@@ -2224,6 +2321,19 @@ public class ItemBuilderScreen extends GenericScreen {
         }
         else if (tabNum == CACHE_TAB_HEADS) {
             {
+                EditBox w = WIDGET_UTIL.newEditBox().setSize(ROW_WIDTH - 20 - WID_SPACE).build();
+                w.setResponder(text -> {
+                    if (!text.equals(savedHeadsSearch)) {
+                        savedHeadsSearch = text;
+                        rebuildHeadsList(false);
+                        focusWidget(w);
+                    }
+                });
+                w.setValue(savedHeadsSearch);
+                w.setHint(Component.nullToEmpty("Search..."));
+                addTabWidgetLocked(tabNum, new PosWidget(w, ROW_LEFT_LOCKED + 20 + WID_SPACE, ROW_TOP));
+            }
+            {
                 Button w = Button.builder(Component.nullToEmpty("+"), btn -> {
                     ItemStack savedItem = minecraft.player.getMainHandItem().copy();
                     
@@ -2258,7 +2368,7 @@ public class ItemBuilderScreen extends GenericScreen {
                         FortytwoEdit.showToast("Nothing to Save", "Hold a player head to save");
                     else {
                         savedHeads.addNew(saveList.toArray(new SavedHeadEntry[0]));
-                        refreshHeads();
+                        refreshHeads(true);
                     }
 
                     ItemBuilderScreen.this.unsel();
@@ -2268,24 +2378,34 @@ public class ItemBuilderScreen extends GenericScreen {
             {
                 // button is setup in updateHeadsTabButtons()
                 SpriteButton w = new SpriteButton(ItemBuilderScreen.this, ItemSlotButton.SLOT_HEIGHT, ItemSlotButton.SLOT_HEIGHT, (btn, inputs) -> {
+                    selectedHeads.addAll(matchingHeads);
+                    rebuildHeadsList(false);
+                    ItemBuilderScreen.this.unsel();
+                }).setSprite(Identifier.withDefaultNamespace("statistics/item_picked_up"), 18);
+                w.setTooltip(Tooltip.create(Component.nullToEmpty("Select all")));
+                addTabWidgetLocked(tabNum, new PosWidget(widgetCacheAdd(WidgetCacheType.BTN_HEADS_SELECT_ALL, w), ROW_LEFT_LOCKED, ROW_TOP + ROW_HEIGHT));
+            }
+            {
+                // button is setup in updateHeadsTabButtons()
+                SpriteButton w = new SpriteButton(ItemBuilderScreen.this, ItemSlotButton.SLOT_HEIGHT, ItemSlotButton.SLOT_HEIGHT, (btn, inputs) -> {
                     selectedHeads.clear();
-                    updateHeadsTabButtons();
+                    matchingHeads.clear();
+                    rebuildHeadsList(false);
                     ItemBuilderScreen.this.unsel();
                 }).setSprite(Identifier.withDefaultNamespace("friends/cancel"), 16);
                 w.setTooltip(Tooltip.create(Component.nullToEmpty("Deselect all")));
-                addTabWidgetLocked(tabNum, new PosWidget(widgetCacheAdd(WidgetCacheType.BTN_HEADS_DESELECT, w), ROW_LEFT_LOCKED, ROW_TOP + ROW_HEIGHT));
+                addTabWidgetLocked(tabNum, new PosWidget(widgetCacheAdd(WidgetCacheType.BTN_HEADS_DESELECT, w), ROW_LEFT_LOCKED, ROW_TOP + (ROW_HEIGHT * 2)));
             }
             {
                 // button is setup in updateHeadsTabButtons()
                 SpriteButton w = new SpriteButton(ItemBuilderScreen.this, ItemSlotButton.SLOT_HEIGHT, ItemSlotButton.SLOT_HEIGHT, (btn, inputs) -> {
                     if (!selectedHeads.isEmpty()) {
                         savedHeads.deleteIndexes(selectedHeads);
-                        refreshHeads();
+                        refreshHeads(true);
                     }
-                    updateHeadsTabButtons();
                     ItemBuilderScreen.this.unsel();
                 }).setSprite(Identifier.withDefaultNamespace("friends/reject"), 18);
-                addTabWidgetLocked(tabNum, new PosWidget(widgetCacheAdd(WidgetCacheType.BTN_HEADS_DELETE, w), ROW_LEFT_LOCKED, ROW_TOP + (ROW_HEIGHT * 2)));
+                addTabWidgetLocked(tabNum, new PosWidget(widgetCacheAdd(WidgetCacheType.BTN_HEADS_DELETE, w), ROW_LEFT_LOCKED, ROW_TOP + (ROW_HEIGHT * 3)));
             }
             {
                 // button is setup in updateHeadsTabButtons()
@@ -2334,55 +2454,13 @@ public class ItemBuilderScreen extends GenericScreen {
                             FortytwoEdit.showToastCreativeError();
                         }
                     }
-                    updateHeadsTabButtons();
                     ItemBuilderScreen.this.unsel();
                 }).setSprite(Identifier.withDefaultNamespace("friends/accept"), 18);
-                addTabWidgetLocked(tabNum, new PosWidget(widgetCacheAdd(WidgetCacheType.BTN_HEADS_GIVE, w), ROW_LEFT_LOCKED, ROW_TOP + (ROW_HEIGHT * 3)));
+                addTabWidgetLocked(tabNum, new PosWidget(widgetCacheAdd(WidgetCacheType.BTN_HEADS_GIVE, w), ROW_LEFT_LOCKED, ROW_TOP + (ROW_HEIGHT * 4)));
             }
-            updateHeadsTabButtons();
-            {//TODO add searchbar
-                if (savedHeads.savedHeads().isEmpty()) {
-                    addTabWidgetScroll(tabNum, new RowWidget());
-                    addTabWidgetScroll(tabNum, new RowWidget("Click '+' to save a player head"));
-                }
-                else {
-                    int headsIndex = 0;
-                    List<PosWidget> widList = Lists.newArrayList();
-                    while (savedHeads.savedHeads().size() > headsIndex) {
-                        final int index = headsIndex;
-                        boolean invalidItem = (savedHeads.savedHeads().get(index).getItem() == null
-                            || savedHeads.savedHeads().get(index).getItem().stack() == null);
-                        ItemStack stack = invalidItem ? FortytwoEdit.ITEM_ERROR.get() : savedHeads.savedHeads().get(index).getItem().stack();
-                        ItemSlotButton w = new ItemSlotButton(ItemBuilderScreen.this, ItemSlotButton.SLOT_HEIGHT, stack, btn -> {
-                            if (selectedHeads.contains(index))
-                                selectedHeads.remove(index);
-                            else
-                                selectedHeads.add(index);
-                            updateHeadsTabButtons();
-                            ItemBuilderScreen.this.unsel();
-                        });
-                        if (invalidItem) {
-                            w.setError(ItemSlotButton.ItemError.ERROR);
-                        }
-                        w.setTooltip(savedHeads.savedHeads().get(index).getButtonTooltip());
-                        w.setTooltipDelay(TOOLTIP_DELAY_SHORT);
-                        widList.add(PosWidget.create(w, 40 + (20 * widList.size())));
-                        if (widList.size() == 9 || (savedHeads.savedHeads().size() - 1 == index)) {
-                            addTabWidgetScroll(tabNum, RowWidget.of(ItemBuilderScreen.this, widList.toArray(new PosWidget[0])));
-                            widList.clear();
-                        }
-                        headsIndex++;
-                    }
-                }
-            }
-            {
-                addTabWidgetScroll(tabNum, new RowWidget());
-            }
+            rebuildHeadsList(true);
         }
 
-        if (tab == tabNum) {
-            btnTab(tab);
-        }
         resetSuggs();
         suggsPause = false;
     }
@@ -3421,9 +3499,9 @@ public class ItemBuilderScreen extends GenericScreen {
         public TabWidget(final int tab) {
             super(ItemBuilderScreen.this.minecraft,
                 ItemBuilderScreen.this.width + GenericScreen.ScrollList.AREA_WIDTH_OFFSET,
-                ItemBuilderScreen.this.backgroundHeight + GenericScreen.ScrollList.AREA_HEIGHT_OFFSET,
-                ItemBuilderScreen.this.y + GenericScreen.ScrollList.AREA_Y_OFFSET,
-                (tab == CACHE_TAB_INV || tab == CACHE_TAB_SAVED) ? ItemSlotButton.SLOT_HEIGHT : ROW_HEIGHT);
+                ItemBuilderScreen.this.backgroundHeight + GenericScreen.ScrollList.AREA_HEIGHT_OFFSET - tabs[tab].yOffset(),
+                ItemBuilderScreen.this.y + GenericScreen.ScrollList.AREA_Y_OFFSET + tabs[tab].yOffset(),
+                tabs[tab].isSlotHeight() ? ItemSlotButton.SLOT_HEIGHT : ROW_HEIGHT);
 
             for (RowWidget row : TAB_WIDGETS_SCROLL.get(tab))
                 this.addEntry((TabWidgetEntry)row);
@@ -5689,12 +5767,20 @@ public class ItemBuilderScreen extends GenericScreen {
         }
     }
     ///////////////////////////////////////////////////////////////////////////////////////////////
-    private record Tab(int pos, String lbl, ItemStackPreset display, boolean hideTabs) {
+    private record Tab(int pos, String lbl, ItemStackPreset display, boolean hideTabs, boolean isSlotHeight, int yOffset) {
 
-        public static final Tab BLANK = new Tab(-1, "", ItemStackPreset.set(ItemStack.EMPTY), true);
+        public static final Tab BLANK = new Tab(-1, "", ItemStackPreset.set(ItemStack.EMPTY), true, false, 0);
 
-        public Tab(int pos, String lbl, ItemStackPreset display) {
-            this(pos, lbl, display, false);
+        public static Tab basic(int pos, String lbl, ItemStackPreset display) {
+            return new Tab(pos, lbl, display, false, false, 0);
+        }
+
+        public Tab slotHeight() {
+            return new Tab(this.pos, this.lbl, this.display, this.hideTabs, true, this.yOffset);
+        }
+
+        public Tab moveDown(int y) {
+            return new Tab(this.pos, this.lbl, this.display, this.hideTabs, this.isSlotHeight, y);
         }
 
     }
@@ -5708,6 +5794,7 @@ public class ItemBuilderScreen extends GenericScreen {
         BTN_SAVED_SOURCE,       // ItemSlotButtonWidget for Local Items | Black Market Items
         BTN_SAVED_MODE,         // Button to toggle get/set
 
+        BTN_HEADS_SELECT_ALL,   // SpriteButton for heads tab
         BTN_HEADS_DESELECT,     // SpriteButton for heads tab
         BTN_HEADS_DELETE,       // SpriteButton for heads tab
         BTN_HEADS_GIVE,         // SpriteButton for heads tab
@@ -5873,8 +5960,10 @@ public class ItemBuilderScreen extends GenericScreen {
 
         if (tab == CACHE_TAB_INV)
             updateInvTab();
-        else if (tab == CACHE_TAB_MAIN && TAB_WIDGETS_SCROLL.get(tab).isEmpty())
+        else if (tab == CACHE_TAB_MAIN && TAB_WIDGETS_SCROLL.get(tab).isEmpty()) {
             createTab(tab);
+            btnTab(tab);
+        }
 
         if (fetchProfileTask != null) {
             if (fetchProfileTask.isDone()) {

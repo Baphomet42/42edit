@@ -40,7 +40,7 @@ public class SecretScreen extends GenericScreen {
             WIDGET_UTIL.newButton("Reset Misc", btn -> btnRefreshRuntime())
                 .setTooltip("Clear various caches, refresh files, etc.").build()
         );
-        this.txtUpsideDown = WIDGET_UTIL.newEditBox().build();
+        this.txtUpsideDown = WIDGET_UTIL.newEditBox().setHint("Reversible text...").build();
         paneScroll().addRow(
             WIDGET_UTIL.newButton("Upside Down", btn -> flipTextBox()).setTooltip("Convert text to upside down text").build(),
             this.txtUpsideDown

@@ -225,6 +225,15 @@ public class WidgetUtil {
             return self();
         }
 
+        public EditBoxBuilder setHint(String hint) {
+            return setHint(Component.nullToEmpty(hint));
+        }
+
+        public EditBoxBuilder setHint(Component hint) {
+            w.setHint(hint);
+            return self();
+        }
+
         public EditBoxBuilder moveCursorToStart(boolean hasShiftDown) {
             w.moveCursorToStart(hasShiftDown);
             return self();

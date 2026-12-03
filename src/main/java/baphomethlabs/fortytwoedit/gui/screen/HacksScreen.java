@@ -58,7 +58,7 @@ public class HacksScreen extends GenericScreen {
             WIDGET_UTIL.newEditBox().setMaxLength(MAX_RANDO_SLOTS_LENGTH).setValue(getRandoSlotsValue()).setSmartTooltip(
                     "Mix mode slots\n\nChoose which slots should be randomized.\n\n"
                     + "Example: (1233 will give slots 1 and 2 a 25% chance and slot 3 a 50% chance)"
-                )
+                ).setHint("Slots...")
                 .setResponder(this::editTxtRando).runWithSelf(w -> this.txtRando = w).build()
         );
         paneScroll().addRow(
