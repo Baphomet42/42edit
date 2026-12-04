@@ -1094,7 +1094,7 @@ public class PathHelper {
         public PathInfo setUnsetInfo(Tag defaultElement) {
             if (defaultElement != null) {
                 this.infoUnset = Component.empty().append("Defaults to ")
-                    .append(BlackMagick.nbtToColorfulText(defaultElement));
+                    .append(BlackMagick.prettyPrint(defaultElement));
             }
             this.isEmpty = false;
             return this;

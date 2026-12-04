@@ -596,7 +596,7 @@ public class ItemBuilderScreen extends GenericScreen {
         if (stack == null || stack.isEmpty())
             return Tooltip.create(Component.nullToEmpty("Failed to read item"));
         return Tooltip.create(Component.empty().append(stack.getStyledHoverName()).append("\n")
-            .append(BlackMagick.nbtToColorfulText(BlackMagick.itemToNbtStorage(stack))));
+            .append(BlackMagick.prettyPrint(BlackMagick.itemToNbtStorage(stack))));
     }
 
     public static Tooltip makeItemTooltip(CompoundTag nbt, ItemStack stack) {
@@ -605,7 +605,7 @@ public class ItemBuilderScreen extends GenericScreen {
         return Tooltip.create(Component.empty().append(stack == null ?
             BlackMagick.textComponentFromSnbt("{text:\"Failed to read item\",color:\"red\"}").text()
             : stack.getStyledHoverName()
-            ).append("\n").append(BlackMagick.nbtToColorfulText(BlackMagick.itemToNbtStorage(stack))));
+            ).append("\n").append(BlackMagick.prettyPrint(BlackMagick.itemToNbtStorage(stack))));
     }
 
     public static Tooltip makeItemTooltip(String nbtString) {
@@ -674,9 +674,16 @@ public class ItemBuilderScreen extends GenericScreen {
             SpriteButton btnGive = (SpriteButton)widgetCacheGet(WidgetCacheType.BTN_HEADS_GIVE);
 
             boolean hasSelection = (!selectedHeads.isEmpty());
-            btnDesel.active = hasSelection;
             btnDel.active = hasSelection;
             btnGive.active = hasSelection;
+
+            btnDesel.active = false;
+            for (int i : matchingHeads) {
+                if (selectedHeads.contains(i)) {
+                    btnDesel.active = true;
+                    break;
+                }
+            }
 
             btnSelect.active = false;
             for (int i : matchingHeads) {
@@ -772,7 +779,6 @@ public class ItemBuilderScreen extends GenericScreen {
         ItemSlotButton w = new ItemSlotButton(ItemBuilderScreen.this, ItemSlotButton.SLOT_HEIGHT, stack, btn -> {
             if (selectedHeads.contains(index)) {
                 selectedHeads.remove(index);
-                matchingHeads.remove(index);
             }
             else
                 selectedHeads.add(index);
@@ -1230,7 +1236,7 @@ public class ItemBuilderScreen extends GenericScreen {
         Component flagText = getSpecialElementPreview(el, flag, false);
         if (flagText != null)
             return flagText;
-        return BlackMagick.nbtToColorfulText(el);
+        return BlackMagick.prettyPrint(el);
     }
 
     private static MutableComponent getElementTooltipInfo(Tag el, PathFlag flag) {
@@ -1238,7 +1244,7 @@ public class ItemBuilderScreen extends GenericScreen {
         Component flagText = getSpecialElementPreview(el, flag, true);
         if (flagText != null)
             text = text.append("\n\n").append(flagText);
-        return text.append(grayWhiteText("\n\nNBT: ", BlackMagick.nbtToColorfulText(el)));
+        return text.append(grayWhiteText("\n\nNBT: ", BlackMagick.prettyPrint(el)));
     }
 
     private static Component getSpecialElementPreview(Tag el, PathFlag flag, boolean showLabel) {
@@ -1907,7 +1913,7 @@ public class ItemBuilderScreen extends GenericScreen {
                                 if (!item.isEmpty() && inpError == null) {
                                     btnGive.active = true;
                                     btnGive.setTooltip(Tooltip.create(
-                                        grayWhiteText("Set current item to:\n", BlackMagick.nbtToColorfulText(BlackMagick.itemToNbtStorage(item)))));
+                                        grayWhiteText("Set current item to:\n", BlackMagick.prettyPrint(BlackMagick.itemToNbtStorage(item)))));
                                 }
                             }
                             else if (((inp.startsWith("\"{") && inp.endsWith("}\"")) || (inp.startsWith("'{") && inp.endsWith("}'")))
@@ -1924,14 +1930,14 @@ public class ItemBuilderScreen extends GenericScreen {
                                 if (!item.isEmpty() && inpError == null) {
                                     btnGive.active = true;
                                     btnGive.setTooltip(Tooltip.create(
-                                        grayWhiteText("Set current item to:\n", BlackMagick.nbtToColorfulText(BlackMagick.itemToNbtStorage(item)))));
+                                        grayWhiteText("Set current item to:\n", BlackMagick.prettyPrint(BlackMagick.itemToNbtStorage(item)))));
                                 }
                             }
                             else if (bundleOrItemFromList(inp) != null) {
                                 item = bundleOrItemFromList(inp);
                                 btnGive.active = true;
                                 btnGive.setTooltip(Tooltip.create(
-                                    grayWhiteText("Set current item to:\n", BlackMagick.nbtToColorfulText(BlackMagick.itemToNbtStorage(item)))));
+                                    grayWhiteText("Set current item to:\n", BlackMagick.prettyPrint(BlackMagick.itemToNbtStorage(item)))));
                             }
                             else {
                                 int count = 1;
@@ -1962,7 +1968,7 @@ public class ItemBuilderScreen extends GenericScreen {
                                     }
                                     btnGive.active = true;
                                     btnGive.setTooltip(Tooltip.create(
-                                        grayWhiteText("Set current item to:\n", BlackMagick.nbtToColorfulText(BlackMagick.itemToNbtStorage(item)))));
+                                        grayWhiteText("Set current item to:\n", BlackMagick.prettyPrint(BlackMagick.itemToNbtStorage(item)))));
                                 }
                             }
 
@@ -2388,8 +2394,7 @@ public class ItemBuilderScreen extends GenericScreen {
             {
                 // button is setup in updateHeadsTabButtons()
                 SpriteButton w = new SpriteButton(ItemBuilderScreen.this, ItemSlotButton.SLOT_HEIGHT, ItemSlotButton.SLOT_HEIGHT, (btn, inputs) -> {
-                    selectedHeads.clear();
-                    matchingHeads.clear();
+                    selectedHeads.removeAll(matchingHeads);
                     rebuildHeadsList(false);
                     ItemBuilderScreen.this.unsel();
                 }).setSprite(Identifier.withDefaultNamespace("friends/cancel"), 16);

@@ -559,7 +559,8 @@ public class FileTools {
         private long timestamp = -1;
         private String username = null;
         private boolean dynamic = false;
-        private String decodedBase64 = null;
+        private Component base64display = null;
+        private CompoundTag overrides = null;
 
         private SavedHeadEntry(Tag entry) {
             this.entry = entry;
@@ -582,43 +583,68 @@ public class FileTools {
                         if (profileCompound.getString("name").isPresent())
                             username = profileCompound.getString("name").get();
                         if (profileCompound.getIntArray("id").isPresent()) {
+                            boolean foundUUID = false;
                             try {
                                 UUID uuid = UUIDUtil.uuidFromIntArray(profileCompound.getIntArray("id").get());
                                 String uuidString = uuid.toString();
-                                if (uuidString != null && uuidString.length() == 36)
+                                if (uuidString != null && uuidString.length() == 36) {
                                     this.uuidHex = uuidString;
+                                    foundUUID = true;
+                                }
                             } catch (Exception ex) {}
+                            if (!foundUUID)
+                                FortytwoEdit.logWarn("Failed to parse UUID: " + BlackMagick.nbtToSnbt(profileCompound.get("id")));
                         }
                         if (profileCompound.getList("properties").isPresent()) {
+                            boolean foundProps = false;
                             ListTag propertiesList = profileCompound.getList("properties").get();
                             if (propertiesList.size() > 0 && propertiesList.get(0).getId() == Tag.TAG_COMPOUND) {
                                 CompoundTag property = (CompoundTag)propertiesList.get(0);
                                 if (property.getString("value").isPresent()) {
                                     String base64 = property.getString("value").get();
                                     try {
-                                        decodedBase64 = new String(Base64.getDecoder().decode(base64), StandardCharsets.UTF_8);
+                                        String decodedBase64 = new String(Base64.getDecoder().decode(base64), StandardCharsets.UTF_8);
+                                        foundProps = true;
                                         String cleanedString = Pattern.compile("(\"?timestamp\"?\\s*:\\s*\\d+)")
                                             .matcher(decodedBase64).replaceAll("$1L");
-                                        CompoundTag decodedNbt = BlackMagick.validCompoundFromString(cleanedString);
 
-                                        if (decodedNbt.contains("timestamp")) {
-                                            Tag timestampTag = decodedNbt.get("timestamp");
-                                            if (timestampTag.getId() == Tag.TAG_INT)
-                                                this.timestamp = ((IntTag)timestampTag).intValue();
-                                            else if (timestampTag.getId() == Tag.TAG_LONG)
-                                                this.timestamp = ((LongTag)timestampTag).longValue();
-                                            if (timestamp < 0)
-                                                timestamp = -1;
+                                        Tag decodedTag = BlackMagick.nbtFromSnbt(cleanedString, Tag.TAG_COMPOUND);
+                                        if (decodedTag != null) {
+                                            CompoundTag decodedNbt = (CompoundTag)decodedTag;
+                                            foundProps = true;
+
+                                            if (decodedNbt.contains("timestamp")) {
+                                                Tag timestampTag = decodedNbt.get("timestamp");
+                                                if (timestampTag.getId() == Tag.TAG_INT)
+                                                    this.timestamp = ((IntTag)timestampTag).intValue();
+                                                else if (timestampTag.getId() == Tag.TAG_LONG)
+                                                    this.timestamp = ((LongTag)timestampTag).longValue();
+                                                if (timestamp < 0)
+                                                    timestamp = -1;
+                                            }
+
+                                            base64display = BlackMagick.prettyPrint(decodedNbt);
                                         }
                                     } catch (Exception ex) {}
                                 }
                             }
+                            if (!foundProps)
+                                FortytwoEdit.logWarn("Failed to parse properties: " + BlackMagick.nbtToSnbt(profileCompound.get("properties")));
                         }
                         if (!profileCompound.contains("properties")
                         && ((!profileCompound.contains("id") && profileCompound.contains("name"))
                         || (profileCompound.contains("id") && !profileCompound.contains("name")))) {
                             dynamic = true;
                         }
+                        overrides = profileCompound.copy();
+                        overrides.remove("id");
+                        overrides.remove("name");
+                        overrides.remove("properties");
+                        if (overrides.isEmpty())
+                            overrides = null;
+                    }
+                    else {
+                        FortytwoEdit.logWarn("Failed to parse profile: " + BlackMagick.nbtToSnbt(profileTag));
                     }
                 }
             }
@@ -673,10 +699,10 @@ public class FileTools {
                         tooltip.append(ItemBuilderScreen.grayWhiteText("\nTimestamp: ", timestampString));
                     } catch (Exception ex) {}
                 }
-                // if (profileTag != null) // to_do toggle extra info
-                //     tooltip.append("\n\n").append(BlackMagick.nbtToColorfulText(profileTag));
-                // if (decodedBase64 != null)
-                //     tooltip.append("\n\n" + decodedBase64);
+                if (overrides != null)
+                    tooltip.append(ItemBuilderScreen.grayWhiteText("\n\nOverrides: ").append(BlackMagick.prettyPrint(overrides)));
+                if (base64display != null)
+                    tooltip.append(ItemBuilderScreen.grayWhiteText("\n\nProperties: ").append(base64display));
             }
             else {
                 tooltip.append(Component.empty().append("Failed to read entry\n\n" + BlackMagick.nbtToSnbt(this.entry)).withStyle(ChatFormatting.RED));

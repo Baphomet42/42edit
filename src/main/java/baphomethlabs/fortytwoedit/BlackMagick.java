@@ -229,7 +229,7 @@ public class BlackMagick {
      * @param inp
      * @return
      */
-    public static Component nbtToColorfulText(Tag inp) {
+    public static Component prettyPrint(Tag inp) {
         if (inp == null)
             return Component.empty().append("null").withStyle(ChatFormatting.ITALIC);
         return NbtUtils.toPrettyComponent(inp);
@@ -1219,7 +1219,7 @@ public class BlackMagick {
 
     public static Component getElementDifferencesOrColorfulText(Tag left, Tag right) {
         if (left != null && right != null && elementsEqual(left, right))
-            return nbtToColorfulText(left);
+            return prettyPrint(left);
         return getElementDifferences(left, right);
     }
 
