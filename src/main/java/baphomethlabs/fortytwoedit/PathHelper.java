@@ -293,8 +293,8 @@ public class PathHelper {
                         PathInfo.create(DataType.ElementLiteral.of(NbtType.DOUBLE)).setInfo("Z axis vector component").getter()
                     )).setInfo("For 'minecraft:shoot_projectile' type - list of 3 doubles X,Y,Z representing a vector for the offset").getter(),
                     "scale", PathInfo.create(DataType.ElementLiteral.of(NbtType.DOUBLE)).setInfo("For 'minecraft:shoot_projectile' type - scale of the offset vector").getter(),
-                    "uncertainty", PathInfo.create(DataType.ElementLiteral.of(NbtType.FLOAT)).setInfo("For 'minecraft:shoot_projectile' type - non-negative float").getter(),
-                    "power", PathInfo.create(DataType.ElementLiteral.of(NbtType.FLOAT)).setInfo("For 'minecraft:shoot_projectile' type - non-negative float").getter(),
+                    "uncertainty", PathInfo.create(DataType.ElementLiteral.of(NbtType.FLOAT, SuggestionGetter.newInlineSnbt("0.0f", "128.0f"))).setInfo("For 'minecraft:shoot_projectile' type - float 0.0 to 128.0").getter(),
+                    "power", PathInfo.create(DataType.ElementLiteral.of(NbtType.FLOAT, SuggestionGetter.newInlineSnbt("0.0f", "128.0f"))).setInfo("For 'minecraft:shoot_projectile' type - float 0.0 to 128.0").getter(),
                     "sound", PathInfo.create(DataType.CompoundStructured.allRequired(Map.of(
                         "sound", PathInfoGetter.of("sound_event_or_definition"),
                         "volume", PathInfo.create(DataType.ElementLiteral.of(NbtType.FLOAT, SuggestionGetter.newInlineSnbt("1.0f"))).getter(), // to_do allow float_provider string
