@@ -16,7 +16,7 @@ public abstract class WindowMixin {
             return NativeImage.read(WindowMixin.class.getClassLoader().getResourceAsStream("assets/42edit/textures/icon/mycelium.png"));
         }
         catch (Exception ex) {
-            FortytwoEdit.logError("Failed to set game icon");
+            FortytwoEdit.logError("Failed to set game icon: " + ex.getMessage());
         }
         return image;
     }
